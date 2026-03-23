@@ -943,15 +943,9 @@
                         .split("\n").length;
                 }
                 requestLinenumbersUpdate(options = {}) {
-                    this._pendingLinenumbersOptions = {
-                        ...(this._pendingLinenumbersOptions || {}),
-                        ...(options || {})
-                    };
                     clearTimeout(this._linenumbersDebounceTimeout);
                     this._linenumbersDebounceTimeout = setTimeout(() => {
-                        const nextOptions = this._pendingLinenumbersOptions || {};
-                        this._pendingLinenumbersOptions = null;
-                        this.$linenumbers(nextOptions);
+                        this.$linenumbers(options || {});
                         if (this.hasAttribute("reveal") && !this._revealReady) {
                             this._revealReady = true;
                             this.style.visibility = "visible";
