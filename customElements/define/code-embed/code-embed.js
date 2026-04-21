@@ -841,7 +841,6 @@
                 $attr_showlines(name, oldValue, newValue) {
                     setTimeout(() => {
                         console.log(`%c aCC showlines `, "background:purple", newValue);
-                        this._valueupdate = true;
                         let lines = this.showlines;
                         let collapseEmptyLines = this.hasAttribute("collapselines");
                         let prevlinenr = 0;
