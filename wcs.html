@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Web Components inventory</title>
+  <style>
+    :root{color-scheme:dark;--bg:#101418;--panel:#182027;--line:#34434d;--text:#edf4f7;--muted:#a9b8bf;--accent:#68d6b4}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,sans-serif}
+    main{width:min(1120px,calc(100% - 2rem));margin:auto;padding:2rem 0 5rem}h1{font-size:clamp(2rem,5vw,4rem);margin:.2em 0}h2{margin-top:2.5rem}
+    a{color:var(--accent)}code{color:#baf5e3}.muted{color:var(--muted)}.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.75rem}
+    .summary div,article{background:var(--panel);border:1px solid var(--line);border-radius:.65rem}.summary div{padding:1rem}.summary strong{display:block;font-size:1.8rem}
+    .controls{position:sticky;top:0;z-index:2;display:flex;gap:.75rem;padding:.75rem 0;background:var(--bg)}input,select{width:100%;padding:.7rem;border:1px solid var(--line);border-radius:.35rem;background:var(--panel);color:var(--text)}select{max-width:210px}
+    article{padding:1rem 1.25rem;margin:1rem 0}article h3{margin:.2rem 0;overflow-wrap:anywhere}.badges{display:flex;flex-wrap:wrap;gap:.4rem}.badges span{background:#243039;padding:.15rem .5rem;border-radius:1rem;font-size:.85rem}
+    table{width:100%;border-collapse:collapse;display:block;overflow:auto}th,td{text-align:left;padding:.55rem;border-bottom:1px solid var(--line)}th{color:var(--muted)}[hidden]{display:none!important}
+  </style>
+</head>
+<body><main>
+  <header><p class="muted">Generated repository documentation</p><h1>Web Components inventory</h1><p class="muted">Every JavaScript file is listed, including tooling, minified bundles, copies, and files without registrations. Computed registration names are explicitly marked dynamic.</p></header>
+  <section class="summary" id="summary" aria-label="Summary"></section>
+  <section><h2>Element index</h2><table><thead><tr><th>Element or expression</th><th>Source file</th><th>Status</th></tr></thead><tbody id="elements"></tbody></table></section>
+  <section><h2>JavaScript file inventory</h2><div class="controls"><input id="search" type="search" placeholder="Filter by file or element…" aria-label="Filter inventory"><select id="kind" aria-label="Filter file type"><option value="">All file types</option><option>source</option><option>minified</option><option>copy/decoy</option><option>tooling</option></select></div><p id="count" class="muted"></p><div id="files"></div></section>
+</main>
+<script>
+const inventory = [
+  ["build-static.js","tooling",[]],
+  ["customElements/define/color-picker.js","source",["color-picker"]],
+  ["customElements/define/jquery.decoyheader.js","copy/decoy",[]],
+  ["customElements/define/jquery.min.js","minified",["load-file","components-quest-baseclass","grouped-styles","t.define?"]],
+  ["customElements/define/wcq-banner copy.js","copy/decoy",["globalStore.define?"]],
+  ["customElements/define/wcq-banner.js","source",["globalStore.define?"]],
+  ["customElements/define/wcq-banner.min.js","minified",["t.define?"]],
+  ["customElements/define/wcq-baseclass.js","source",["components-quest-baseclass","grouped-styles"]],
+  ["customElements/define/wcq-baseclass.min.js","minified",["components-quest-baseclass","grouped-styles"]],
+  ["customElements/define/wcq-console-manager.js","source",["wcq-console-manager"]],
+  ["customElements/define/wcq-load.js","source",["adopt-sheet","load-file"]],
+  ["customElements/define/wcq-load.min.js","minified",["load-file"]],
+  ["customElements/define/wcq-page-components.js","source",["wcq-loadscript","section-pager"]],
+  ["customElements/define/wcq-texts.js","source",["wcq-texts"]],
+  ["customElements/define/web-component-list.js","source",["web-component-properties","web-components-list"]],
+  ["customElements/define/web-component-technologies-used.js","source",["web-component-technologies-used"]],
+  ["decoy-start.js","copy/decoy",[]],
+  ["delete.js","source",[]],
+  ["elements.bundle.js","source",[]],
+  ["generate-web-component-manifests.js","tooling",[]],
+  ["generate-web-component-tree.js","tooling",[]],
+  ["generate-wcs.js","tooling",[]],
+  ["lazyload.js","source",[]],
+  ["mixin.js","source",[]]
+];
+const summary=document.querySelector("#summary"),elements=document.querySelector("#elements"),files=document.querySelector("#files"),searchInput=document.querySelector("#search"),kindSelect=document.querySelector("#kind"),resultCount=document.querySelector("#count");
+const staticTags = inventory.flatMap(([, ,tags])=>tags.filter(tag=>!tag.endsWith("?")));
+const registrations = inventory.reduce((sum,[,,tags])=>sum+tags.length,0);
+summary.innerHTML=`<div><strong>${inventory.length}</strong>JS files</div><div><strong>${registrations}</strong>registrations</div><div><strong>${new Set(staticTags).size}</strong>unique static tags</div><div><strong>${registrations-staticTags.length}</strong>dynamic names</div>`;
+const fileId=path=>"file-"+inventory.findIndex(([name])=>name===path);
+for(const [path,,tags] of inventory) for(const tag of tags){const dynamic=tag.endsWith("?");elements.insertAdjacentHTML("beforeend",`<tr><td><code>${dynamic?tag.slice(0,-1):`&lt;${tag}&gt;`}</code></td><td><a href="#${fileId(path)}">${path}</a></td><td>${dynamic?"Dynamic/unresolved":"Static"}</td></tr>`)}
+for(const [path,type,tags] of inventory){const article=document.createElement("article");article.id=fileId(path);article.dataset.kind=type;article.dataset.search=(path+" "+tags.join(" ")).toLowerCase();article.innerHTML=`<h3><a href="./${encodeURI(path)}">${path}</a></h3><p class="badges"><span>${type}</span><span>${tags.length} registration${tags.length===1?"":"s"}</span></p>${tags.length?`<ul>${tags.map(tag=>`<li><code>${tag.endsWith("?")?tag.slice(0,-1):`&lt;${tag}&gt;`}</code>${tag.endsWith("?")?" — dynamic name":""}</li>`).join("")}</ul>`:`<p class="muted">No custom element registrations detected.</p>`}`;files.append(article)}
+const articles=[...document.querySelectorAll("article")];function filter(){const term=searchInput.value.trim().toLowerCase();let shown=0;for(const article of articles){const visible=(!term||article.dataset.search.includes(term))&&(!kindSelect.value||article.dataset.kind===kindSelect.value);article.hidden=!visible;if(visible)shown++}resultCount.textContent=`${shown} of ${articles.length} files shown`}searchInput.addEventListener("input",filter);kindSelect.addEventListener("change",filter);filter();
+</script></body></html>
