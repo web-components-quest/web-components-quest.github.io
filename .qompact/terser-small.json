@@ -1,0 +1,40 @@
+{
+  "toplevel": true,
+  "compress": {
+    "warnings": false,
+    "unsafe": 0,
+    "drop_debugger": true,
+    "toplevel": true,
+    "dead_code": true,
+    "unused": 1,
+    "passes": 1,
+    "hoist_funs": true,
+    "hoist_props": true,
+    "ecma": 2020,
+    "sequences": true,
+    "properties": true,
+    "conditionals": true,
+    "comparisons": true,
+    "booleans": true,
+    "evaluate": true,
+    "loops": true,
+    "if_return": true,
+    "join_vars": true,
+    "collapse_vars": true,
+    "keep_fargs": false,
+    "inline": 3,
+    "drop_console": 1
+  },
+  "output": {
+    "keep_quoted_props": 1,
+    "beautify": 0,
+    "comments": 0
+  },
+  "mangle": {
+    "properties": false,
+    "reserved": [
+      "FART"
+    ]
+  },
+  "sourceMap": false
+}

@@ -1,0 +1,36 @@
+{
+  "terser": {
+    "enclose": true,
+    "output": { "preamble": "//https://web.components.quest" },
+    "mangle": { "reserved": [] }
+  },
+  "sources": {
+    "playing-card.js": [
+      {
+        "file": "playing-card.min.js",
+        "gziptarget": 9,
+        "minify": true,
+        "replace__": true,
+        "removemarkers": [
+          "WITH_SHADOWDOM",
+          "SINGLE_COURT",
+          "REMOVE_IN_MINIMAL-VERSION",
+          "STRIP_FIRST_ARRAY_ITEM",
+          "NO_DEVELOP",
+          "NOTDETAIL0"
+        ],
+        "replace": [
+          ["===", "=="],
+          ["!==", "!="]
+        ]
+      },
+      {
+        "file": "playing-card.full.js",
+        "gziptarget": 60,
+        "minify": true,
+        "include": true,
+        "uncomment": ["UNCOMMENT_FULL"]
+      }
+    ]
+  }
+}

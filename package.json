@@ -1,0 +1,22 @@
+{
+  "scripts": {
+    "build": "node .qompact/qompact.js",
+    "build:watch": "node .qompact/qompact.js --watch",
+    "test:qompact": "node --test .qompact/qompact.test.js",
+    "generate:web-component-tree": "node generate-web-component-tree.js",
+    "generate:wcs": "node generate-wcs.js",
+    "generate:course": "node generate-course.js",
+    "generate:todo": "node generate-todo.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.59.1",
+    "playwright": "^1.59.1",
+    "terser": "^5.51.2"
+  },
+  "qompact": {
+    "folders": [
+      "customElements/define"
+    ],
+    "preamble": "//https://web.components.quest - COPYRIGHT Danny Engelman"
+  }
+}

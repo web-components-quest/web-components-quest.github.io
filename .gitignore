@@ -1,0 +1,24 @@
+package.json
+/customElements/define/old/*
+*
+!package.json
+!generate-wcs.js
+!wcs.html
+!customElements/
+!customElements/define/
+
+# qompact build tool (copied by hand between repos, see .qompact/README.md)
+!.qompact/
+!.qompact/*
+# card-games build: build-sources.json, the source with its INCLUDE files, and the outputs served by GitHub Pages
+!customElements/define/card-games/
+!customElements/define/card-games/build-sources.json
+!customElements/define/card-games/playing-card.js
+!customElements/define/card-games/playing-card-svg.js
+!customElements/define/card-games/playing-card-methods.js
+!customElements/define/card-games/playing-card.min.js
+!customElements/define/card-games/playing-card.full.js
+# repo files
+!.gitignore
+!docs/
+!docs/**
