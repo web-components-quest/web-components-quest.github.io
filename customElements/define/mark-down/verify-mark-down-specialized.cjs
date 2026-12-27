@@ -151,7 +151,7 @@ async function verifyListFence({ browser, minified }) {
     const result = await page.evaluate(async () => {
         const md = document.createElement("mark-down");
         md.textContent = [
-            "```list bgcolor=navy color=gold sub=red li-1=🟢 li-2=🟩 li-3=🔸 sxub=red",
+            "```list bgcolor=navy color=gold sub=red li-1=🟢 li-2=🟩 li-3=🔸 sxub=red xbgcolor=red xli-2=X",
             "* one", "  * two", "    * three", "      * four",
             "```",
             "```list li-1=\"\" color=notacolor",
@@ -204,6 +204,7 @@ async function verifyListFence({ browser, minified }) {
     else {
         assert.equal(listWarnings.length, 2, "One warning per fence with problems");
         assert(listWarnings[0].includes('unknown attribute "sxub"'));
+        assert(!/xbgcolor|xli-2/.test(listWarnings[0]), "x-prefixed attributes are switched off silently");
         assert(listWarnings[1].includes('color="notacolor" is not a CSS color'));
     }
     assert.deepEqual(errors, []);

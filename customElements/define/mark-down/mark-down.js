@@ -1789,6 +1789,11 @@
                     const problems = [];
                     for (const [name, value] of Object.entries(attrs)) {
                         if (name === "language") continue;
+                        if (name.startsWith("x")) {
+                            // An x prefix switches an attribute off without deleting it, e.g. xbgcolor=navy.
+                            fenceContainer.removeAttribute(name);
+                            continue;
+                        }
                         if (LIST_MARKER_ATTRIBUTES.includes(name)) {
                             // Literal marker text plus a gap; an empty value hides the marker.
                             fenceContainer.style.setProperty("--" + name, JSON.stringify(value ? value + " " : ""));

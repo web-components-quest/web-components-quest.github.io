@@ -264,6 +264,8 @@ This ensures the custom element can be created with createElement().
 
 - Only these attributes are used. Each one becomes an inline custom property and is
   removed from `<mark-down-list>`. The colours must be valid CSS colours.
+- Prefix an attribute with `x` to switch it off without deleting it (`xbgcolor=navy`):
+  it is ignored and removed, without a warning.
 - Unknown attributes and invalid colours give one `console.warn` per fence (source
   build only: the minified build drops console calls). The list still renders.
 - Bullets apply to `ul` items only, so numbered lists (`1.`) keep their numbers.
