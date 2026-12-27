@@ -1,0 +1,444 @@
+:root, :host {
+  --mark-down-margin-inline: 2rem;
+}
+
+mark-down {
+  display: block;
+  --lineheight: 1.5;
+  --summary-bg: var(--markdown-summary-bg, var(--color-gold-strong));
+  /* the section bar fades into the page; separate from the bar text colour */
+  --summary-fade: var(--markdown-summary-fade, var(--root-page-background));
+  --summary-color: var(--markdown-summary-text, black);
+
+  --paragraphmargin: 0.25rem;
+
+  --sectionrightmargin: 4em;
+
+  max-width: 100vw;
+
+  text-wrap: pretty;
+
+  th:first-child {
+    text-align: left;
+  }
+
+  mark-down-hr {
+    content: "---";
+    display: block;
+    height: 0.1px;
+    background: var(--color-gold-strong);
+    width: 15em;
+    margin-block: 0 12px;
+  }
+
+  /* sections are <details-summary> elements: the heading is slotted (slot="summary") into
+     the <summary> in its shadow root, style that <summary> with ::part(summary) */
+  details-summary {
+    display: block;
+    /* no indent: the native <details> had none */
+    --margin: 0;
+    --rightmargin: 0;
+  }
+  /* the content slot is inline-block with a % width; as a plain block the section
+     fills the available width like it did in a native <details>, nested sections too */
+  details-summary::part(content) {
+    display: block;
+    width: auto;
+    margin: 0;
+  }
+  details-summary:not([open]) {
+    --summary-bg: var(--markdown-summary-bg-collapsed);
+    --summary-color: var(--root-page-background);
+  }
+  details-summary[open] > section {
+    margin-top: 1rem;
+  }
+  /* keep the heading on the marker's line */
+  details-summary > h2[slot="summary"] {
+    display: inline;
+  }
+  details-summary:has(> h2[slot="summary"], > [slot="summary"] h2)::part(
+      summary
+    ) {
+    color: var(--summary-color);
+    background: linear-gradient(
+      to right,
+      var(--summary-bg) 50%,
+      var(--summary-fade) 100%
+    );
+    padding: 0.1rem 0.25rem;
+    /* spacing between collapsed sections: */
+    margin-top: 2px;
+    border-radius: 0.25rem;
+  }
+
+  details-summary:has(> h3[slot="summary"], > [slot="summary"] h3)::part(
+      summary
+    )::before {
+    display: none;
+  }
+
+  h2 {
+    font-size: 1.4rem;
+  }
+
+  h2 > details-summary-bookmark {
+    display: inline-block;
+    vertical-align: middle;
+    > button {
+      display: grid;
+      place-items: center;
+      width: max(24px, 1.1em);
+      height: max(24px, 1.1em);
+      padding: 0;
+      border: none;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+    }
+    > button::before {
+      content: "";
+      width: 0.6em;
+      height: 0.9em;
+      background: currentcolor;
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
+      opacity: 0.2;
+    }
+    > button:focus-visible {
+      outline: 2px solid currentcolor;
+      outline-offset: 1px;
+    }
+    &[selected] > button::before {
+      background: green;
+      opacity: .7;
+    }
+  }
+
+
+  /* .wcq-section { */
+  /* padding-left: 1rem; */
+  /* padding-right: 4rem; */
+  /* } */
+
+  code {
+    font-size: 110%;
+  }
+
+  [align="center"] {
+    text-align: center;
+    margin: 0 auto;
+  }
+  img {
+    height: auto;
+    display: block;
+    margin: 0 auto;
+  }
+  img:not([style*="width"]) {
+    width: 50%;
+  }
+
+  /* ```list fence: theming only. Markers apply to ul items; ol keeps its numbers. */
+  mark-down-list {
+    background-color: var(--list-bgcolor, transparent);
+    &[style*="--list-bgcolor"] {
+      padding: .5em 1em;
+    }
+    > ul > li::marker {
+      content: var(--li-1, normal);
+    }
+    > :is(ul, ol) > li > ul > li::marker {
+      content: var(--li-2, normal);
+    }
+    /* li-3 is the marker for level 3 and every deeper level */
+    > :is(ul, ol) > li > :is(ul, ol) > li ul > li::marker {
+      content: var(--li-3, normal);
+    }
+    li {
+      color: var(--list-color, gold);
+      > .li-continuation {
+        color: var(--list-sub, var(--root-page-text-color));
+      }
+    }
+  }
+
+  li {
+    padding-bottom: .7em;
+  }
+
+  section {
+    margin-bottom: 1rem;
+    > h2 {
+      padding-left: var(--sectionleftmargin);
+    }
+
+    > :where(:not(h2, hr, mark-down-quote, qcode-repl)) {
+      margin-left: var(--sectionleftmargin);
+      margin-right: var(--sectionrightmargin);
+    }
+
+    p {
+      line-height: var(--lineheight);
+      padding-right: var(--sectionleftmargin);
+      margin-block-start: var(--paragraphmargin);
+      margin-block-end: var(--paragraphmargin);
+
+      + p {
+        margin-block-start: calc(3 * var(--paragraphmargin));
+      }
+    }
+  }
+  /* section > p:first-of-type {
+    margin-block-start: calc(2 * var(--paragraphmargin));
+  } */
+  qcode-view + p {
+    margin-top: 1rem;
+  }
+
+  h1 + section > h2 {
+    margin-top: 1rem;
+  }
+  h2 + qcode-view,
+  h3 + qcode-view {
+    margin-top: 1rem;
+  }
+  mark-down-quote {
+    /* default settings are on : host in mark-down.js for --quotepadding, --quoteradius, --quotesize, --quotebgcolor, --quotecolor */
+    display: block;
+    line-height: var(--lineheight);
+    border-radius: var(--quoteradius, 0.5rem);
+    padding: var(--quotepadding) calc(2 * var(--quotepadding));
+    margin-block: 1rem;
+    background: var(--quotebgcolor, var(--markdown-quote-background));
+    color: var(--quotecolor, var(--markdown-quote-text));
+    --border: var(--quotesize, 0.5em) solid var(--quoteborder, var(--summary-bg));
+    border-inline-start: var(--border);
+    border-inline-end: var(--border);
+    text-align: var(--quotealign, left);
+    font-size: var(--quotefontsize, 100%);
+    &[italics] {
+      font-style: italic;
+    }
+    &[bold] {
+      font-weight: bold;
+    }
+    & a[href][href] {
+      color: blue;
+    }
+    /* em::before {
+      content: "“";
+    }
+    em::after {
+      content: "”";
+    } */
+  }
+
+  mark-down-code-inject {
+    border: 1px dashed red;
+  }
+
+  mark-down-link {
+    display: inline-block;
+  }
+  mark-down-link a[href^="http"] {
+    color: var(--markdown-link-color);
+  }
+  mark-down-link[href^="http"]::after {
+    content: url("data:image/svg+xml,<svg alt='external-link' xmlns='http://www.w3.org/2000/svg' viewBox='0 0 122 122' width='12'><path fill='beige' d='m57 0v14h40L45 66l10 11 53-52v39h14V0zm28 59v49H15V38h49l12-14H0v96h98V46z'/></svg>");
+    margin-left: 0.2em;
+  }
+  mark-down-quote > mark-down mark-down-link[href^="http"]::after {
+    filter: brightness(0);
+  }
+
+  /* <hr> */
+  hr {
+    border: none;
+    padding: 0;
+    margin: 0;
+
+    &::after {
+      content: "Web.Components.Quest";
+      text-align: center;
+      opacity: 0.1;
+      display: block;
+    }
+  }
+  mark-down-hr {
+    display: block;
+    border: none;
+  }
+  details-summary[level="h3"] mark-down-hr {
+    display: none;
+  }
+
+  & section > *:last-child {
+    margin-bottom: 3em;
+  }
+
+  mark-down-term,
+  mark-down-code-term {
+    /* todo make <code> link clickable, goto Web Component filedir */
+    background: var(--backgroundcolor, var(--markdown-inline-code-background));
+    font-family: monospace;
+    font-size: 110%;
+    padding: 0.1rem 0.3rem;
+    border-radius: 0.25rem;
+    cursor: pointer;
+  }
+  details-summary
+    > [slot="summary"]:is(h2, :has(h2))
+    :is(code, mark-down-term, mark-down-code-term) {
+    background: var(--markdown-inline-code-background-on-summary);
+  }
+  .marktext {
+    border: 2px dashed var(--markdown-marktext-border);
+  }
+  .markedtext {
+    background: var(--backgroundcolor);
+  }
+
+  qcode-view::part(textarea) {
+    box-sizing: border-box;
+    border: 0px solid var(--markdown-qcode-view-border);
+    border-radius: 0.25rem;
+    /* border-left: 3px solid var(--markdown-summary-bg); */
+  }
+
+  /* outline with opacity as border */
+  .border-overlay {
+    outline: 1px solid var(--markdown-border-overlay);
+    outline-offset: -1px;
+  }
+
+  .dark .border-overlay {
+    outline-color: var(--markdown-border-overlay-dark);
+  }
+
+  .term {
+    font-weight: bold;
+    color: var(--color-gold-soft);
+  }
+
+  [layout="screenshots"] {
+    background: pink;
+    & img {
+      width: initial;
+      float: left;
+      max-width: none;
+    }
+    & td {
+      vertical-align: top;
+    }
+  }
+}
+/* end mark-down */
+/* Fence wrappers own the inset, including dynamically named language fences. */
+:is(
+  mark-down-sh, mark-down-shell, mark-down-cmd, mark-down-load,
+  mark-down-html, mark-down-js, mark-down-jsconsole, mark-down-javascript, mark-down-style,
+  mark-down-console, mark-down-table, mark-down-list, mark-down-quote, mark-down-hr,
+  mark-down-html-example, mark-down-image:only-child, mark-down-img, mark-down-img2,
+  mark-down-raw, mark-down-code, mark-down-css, mark-down-xml,
+  mark-down [language]:has(> :is(mark-down-code-inject, qcode-view))
+) {
+  display: block;
+  margin-inline: var(--mark-down-margin-inline);
+}
+mark-down-html {
+  --qcode-font: 19px;
+}
+mark-down-table {
+  max-inline-size: 100%;
+  overflow-x: auto;
+  margin-block: 1em;
+  padding-block: 1em;
+}
+mark-down-table:focus-visible {
+  outline: medium solid var(--markdown-table-accent);
+  outline-offset: 2px;
+}
+
+/* Shared by Markdown documents and standalone text-table components. */
+:is(mark-down, mark-down-table) table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  border: 1px solid var(--markdown-table-border);
+  border-block-start: 3px solid var(--markdown-table-accent);
+  line-height: 1.5;
+  thead {
+    background: var(--markdown-table-header-background);
+    color: var(--markdown-table-header-text);
+    th {
+      border-block-end: 1px solid var(--markdown-table-border);
+    }
+  }
+  th,
+  td {
+    padding: var(--markdown-table-cell-padding);
+    vertical-align: top;
+    border-block-end: 1px solid var(--markdown-table-border);
+    border-inline-end: 1px solid var(--markdown-table-border);
+  }
+  th:not([align]),
+  td:not([align]) {
+    text-align: start;
+  }
+  tbody td {
+    color: var(--markdown-table-text, black);
+  }
+  tbody tr:nth-child(odd) {
+    background-color: var(--markdown-table-row-odd);
+  }
+  tbody tr:nth-child(even) {
+    background-color: var(--markdown-table-row-even);
+  }
+  tbody tr:hover {
+    background-color: var(--markdown-table-row-hover);
+  }
+  /* Keep inline code readable on parchment instead of inheriting the page's orange tint. */
+  code,
+  mark-down-term,
+  mark-down-code-term {
+    background: var(--markdown-table-code-background);
+    color: var(--markdown-table-code-text);
+    font-size: 1em;
+  }
+}
+
+/*  */
+qcode-view,
+details-summary:has(> h2[slot="summary"], > [slot="summary"] h2)::part(
+    summary
+  ) {
+  opacity: 1;
+  animation: --summary-scroll both;
+  animation-timeline: view();
+  animation-range: 0% 50%;
+  /* border: 2px solid blue; */
+}
+@keyframes --summary-scroll {
+  10% {
+    opacity: 0.1;
+    /* border: 2px solid red; */
+  }
+}
+
+mark-down + img {
+  padding-left: calc(2 * var(--sectionleftmargin));
+  padding-right: calc(2 * var(--sectionleftmargin));
+}
+
+mark-down qcode-view {
+  margin: 1em 0;
+  width: 100%;
+}
+
+/* light scheme: a collapsed bar takes the page colour as text colour, which is too pale on gold */
+html[light] mark-down details-summary:not([open]) {
+  --summary-color: var(--markdown-summary-text, black);
+}
+
+mark-down-html-example {
+  margin-top: 1em;
+}
