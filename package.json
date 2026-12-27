@@ -5,6 +5,7 @@
     "test:qompact": "node --test .qompact/qompact.test.js",
     "generate:web-component-tree": "node generate-web-component-tree.js",
     "generate:wcs": "node generate-wcs.js",
+    "generate:define-index": "node generate-define-index.js",
     "generate:course": "node generate-course.js",
     "generate:todo": "node generate-todo.js"
   },
