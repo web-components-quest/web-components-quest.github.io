@@ -26,8 +26,12 @@
 //   "qompact": {
 //     "folders": ["customElements/define"],    built when no folder is given and the current folder has
 //                                               no build-sources.json; relative to the repo root
-//     "preamble": "//my text"                  the base preamble for every minified output; any other
+//     "preamble": "//my text",                 the base preamble for every minified output; any other
 //                                               preamble setting overrules it
+//     "minifyAll": true,                       a folder without build-sources.json minifies each x.js to x.min.js,
+//                                               and folders are searched at every depth, not only direct subfolders
+//     "exclude": ["**/old/**", "lib/x.js"]     minifyAll skips these files and folders (globs relative to the
+//                                               repo root: * ? and **); dot names, node_modules and *.min.js always
 //   }
 //
 // ## Speed
@@ -88,7 +92,7 @@ const { gzipSync } = require("node:zlib");
 const { Worker, isMainThread, parentPort, workerData } = require("node:worker_threads");
 // Terser is loaded only when something needs minifying (fully cached runs skip it)
 
-const VERSION = "2026.12.12";
+const VERSION = "2026.12.27";
 const MIN_NODE = 20; // recursive fs.watch on Linux, os.availableParallelism
 
 const SOURCES_FILE = "build-sources.json";
@@ -116,10 +120,53 @@ const gray = color ? "\x1b[90m" : "";       // cached output
 function repoSettings(packageFile = PACKAGE_FILE) {
     if (!fs.existsSync(packageFile)) return { folders: [] };
     const settings = readJSON(packageFile).qompact ?? {};
-    return {
+    const result = {
         folders: [settings.folders ?? []].flat().map(folder => path.resolve(path.dirname(packageFile), folder)),
         preamble: settings.preamble
     };
+    if (toBoolean(settings.minifyAll)) {
+        result.minifyAll = true;
+        result.exclude = [settings.exclude ?? []].flat();
+        result.root = path.dirname(path.resolve(packageFile));
+    }
+    return result;
+}
+
+// ## minifyAll: every x.js in a folder without build-sources.json becomes x.min.js
+// A glob relative to the repo root: * within one path segment, ** across segments, ? one character.
+function globToRegExp(glob) {
+    let pattern = "";
+    for (let i = 0; i < glob.length; i++) {
+        const char = glob[i];
+        if (char === "*" && glob[i + 1] === "*") {
+            i++;
+            if (glob[i + 1] === "/") {
+                i++;
+                pattern += "(?:.*/)?"; // **/ also matches no folder at all
+            } else pattern += ".*";
+        } else if (char === "*") pattern += "[^/]*";
+        else if (char === "?") pattern += "[^/]";
+        else pattern += char.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+    }
+    return new RegExp(`^${pattern}$`, process.platform === "win32" ? "i" : "");
+}
+
+/** True when minifyAll skips this file or folder: dot names, node_modules, *.min.js and the "exclude" globs. */
+function isExcluded(file, settings) {
+    const name = path.basename(file);
+    if (name.startsWith(".") || name === "node_modules" || name.endsWith(".min.js")) return true;
+    const relative = path.relative(settings.root ?? REPO_ROOT, path.resolve(file)).split(path.sep).join("/");
+    return (settings.excludePatterns ??= (settings.exclude ?? []).map(globToRegExp)).some(re => re.test(relative));
+}
+
+/** The build-sources.json minifyAll uses for a folder without one: { sources: { "x.js": [{ file: "x.min.js", minify: true }] } }; null when it has no such files. */
+function autoConfig(dir, settings) {
+    if (!settings?.minifyAll || isExcluded(dir, settings)) return null;
+    const sources = {};
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true }))
+        if (entry.isFile() && entry.name.endsWith(".js") && !isExcluded(path.join(dir, entry.name), settings))
+            sources[entry.name] = [{ file: entry.name.slice(0, -".js".length) + ".min.js", minify: true }];
+    return Object.keys(sources).length ? { sources } : null;
 }
 
 // The build-sources.json of a folder (in the folder itself or its .vscode subfolder); null when there is none
@@ -132,20 +179,40 @@ function findConfigFile(dir) {
 
 /**
  * The folder to build for a file argument (the VS Code build task passes ${file}): the nearest folder up
- * from the file that has a build-sources.json; null when there is none.
+ * from the file that has a build-sources.json; with minifyAll the file's own folder when minifyAll builds it.
+ * null when there is none.
  */
-function folderForFile(file) {
-    for (let dir = path.dirname(path.resolve(file)); ; dir = path.dirname(dir)) {
+function folderForFile(file, settings = repoSettings()) {
+    const own = path.dirname(path.resolve(file));
+    if (!findConfigFile(own) && autoConfig(own, settings)?.sources[path.basename(file)]) return own;
+    for (let dir = own; ; dir = path.dirname(dir)) {
         if (findConfigFile(dir)) return dir;
         if (path.dirname(dir) === dir) return null;
     }
 }
 
-/** The folders to build for dir: dir itself when it has a build-sources.json, else its direct subfolders that have one. */
-function findBuildFolders(dir) {
+/**
+ * The folders to build for dir: dir itself when it has a build-sources.json, else its direct subfolders that have one.
+ * With minifyAll: every folder under dir (dir included) that has a build-sources.json or .js files to minify;
+ * a folder with a build-sources.json decides for itself, its subfolders are not searched.
+ */
+function findBuildFolders(dir, settings = repoSettings()) {
     const root = path.resolve(dir);
     if (!fs.existsSync(root)) throw new Error(`Folder not found: ${root}`);
     if (findConfigFile(root)) return [root];
+    if (settings.minifyAll) {
+        const found = [];
+        const walk = folder => {
+            if (findConfigFile(folder)) return void found.push(folder);
+            if (isExcluded(folder, settings)) return;
+            if (autoConfig(folder, settings)) found.push(folder);
+            for (const entry of fs.readdirSync(folder, { withFileTypes: true }))
+                if (entry.isDirectory()) walk(path.join(folder, entry.name));
+        };
+        walk(root);
+        if (!found.length) throw new Error(`No ${SOURCES_FILE} and no .js files to minify in ${root} or its subfolders`);
+        return found.sort();
+    }
     const folders = fs.readdirSync(root, { withFileTypes: true })
         .filter(entry => entry.isDirectory())
         .map(entry => path.join(root, entry.name))
@@ -390,11 +457,16 @@ function flushQueue() {
 function spawnWorker() {
     const entry = { worker: new Worker(__filename, { workerData: { [WORKER_FLAG]: true } }), job: null };
     let failure = null;
-    entry.worker.on("message", ({ code, error }) => {
+    entry.worker.on("message", message => {
+        // only minify replies count: Node --watch (WATCH_REPORT_DEPENDENCIES) makes workers post
+        // 'watch:require' messages on the same port, which must not settle (or crash on) a job
+        if (!entry.job || !message || !("code" in message || "error" in message)) return;
+        const { code, error } = message;
         const job = entry.job;
         entry.job = null;
         entry.worker.unref();
         if (error != null) job.reject(new Error(error));
+        else if (typeof code != "string") job.reject(new Error(`No minified output for ${job.name}`));
         else job.resolve(code);
         dispatchJobs();
     });
@@ -434,6 +506,7 @@ function workerMain() {
  * options.preamble: comment line for the top of every minified output, overrules build-sources.json and the Terser file.
  * options.dropconsole: true/false, remove console.* calls from every minified output, same precedence.
  * options.force: ignore the cache and minify every output.
+ * options.settings: the package.json "qompact" settings (repoSettings()), for tests and other scripts.
  * options.dependencies: optional Set that collects every file the build reads (used by --watch).
  */
 async function build(dir = process.cwd(), options = {}) {
@@ -441,13 +514,19 @@ async function build(dir = process.cwd(), options = {}) {
     const root = path.resolve(dir);
     const dependencies = options.dependencies;
     dependencies?.add(path.join(root, SOURCES_FILE)); // creating it later triggers a --watch build
-    const configFile = findConfigFile(root);
-    if (!configFile) throw new Error(`${SOURCES_FILE} not found in ${root}`);
-    dependencies?.add(configFile);
-    const config = readJSON(configFile);
+    const settings = options.settings ?? repoSettings();
+    let configFile = findConfigFile(root), config;
+    if (configFile) {
+        dependencies?.add(configFile);
+        config = readJSON(configFile);
+    } else {
+        // minifyAll: a folder without build-sources.json minifies each of its x.js files to x.min.js
+        config = autoConfig(root, settings);
+        if (!config) throw new Error(`${SOURCES_FILE} not found in ${root}`);
+        configFile = path.join(root, SOURCES_FILE) + " (minifyAll)";
+    }
     if (!config.sources || typeof config.sources !== "object")
         throw new Error(`${configFile} has no "sources" object`);
-    const settings = repoSettings();
 
     // Terser options files, read once per build
     const optionFiles = new Map();
@@ -609,6 +688,7 @@ function terserOptionsFor(config, output, root, options, readOptionsFile, settin
 async function watch(dirs, options = {}) {
     // Windows paths are case insensitive
     const keyOf = file => (process.platform === "win32" ? path.resolve(file).toLowerCase() : path.resolve(file));
+    const settings = repoSettings();
     const roots = dirs.map(dir => path.resolve(dir)).filter(root => fs.existsSync(root) || fail(new Error(`Folder not found: ${root}`)));
     const rootKeys = roots.map(keyOf);
     const isUnder = (file, dir) => {
@@ -671,10 +751,15 @@ async function watch(dirs, options = {}) {
         everything = false;
         try {
             const previous = new Set(folders);
-            if (all || files.some(file => path.basename(file) === SOURCES_FILE)) folders = discover();
+            // minifyAll: a .js file no build has read yet (a new file) is a source of its folder
+            const known = new Set([...dependencies.values()].flatMap(set => [...set]));
+            const newSources = settings.minifyAll
+                ? files.filter(file => file.endsWith(".js") && !file.endsWith(".min.js") && !known.has(file)) : [];
+            if (all || newSources.length || files.some(file => path.basename(file) === SOURCES_FILE)) folders = discover();
             for (const folder of dependencies.keys()) if (!folders.includes(folder)) dependencies.delete(folder);
             const todo = folders.filter(folder => all || !previous.has(folder) ||
-                files.some(file => dependencies.get(folder)?.has(file)));
+                files.some(file => dependencies.get(folder)?.has(file)) ||
+                newSources.some(file => path.dirname(file) === keyOf(folder)));
             if (todo.length) await buildFolders(todo);
         } finally {
             building = false;
@@ -740,7 +825,7 @@ function fail(error) {
 
 // The preprocess helpers are exported too, for tests and other build scripts.
 module.exports = {
-    VERSION, build, run, watch, findBuildFolders, repoSettings,
+    VERSION, build, run, watch, findBuildFolders, repoSettings, autoConfig, isExcluded, globToRegExp,
     removeMarkedLines, uncommentMarker, replaceDunderNames, expandIncludes, applyTransforms,
     stringSegments, dunderNamesInMarkup, mergeOptions, terserOptionsFor
 };

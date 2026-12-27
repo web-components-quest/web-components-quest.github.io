@@ -15,8 +15,23 @@
   },
   "qompact": {
     "folders": [
-      "customElements/define"
+      "customElements/define",
+      "qcode"
     ],
-    "preamble": "//https://web.components.quest - COPYRIGHT Danny Engelman"
+    "preamble": "//https://web.components.quest - COPYRIGHT Danny Engelman",
+    "minifyAll": true,
+    "exclude": [
+      "customElements/define/3rdparty/**",
+      "**/old/**",
+      "**/old_*/**",
+      "**/demo_assets/**",
+      "**/research_code/**",
+      "** copy.js",
+      "qcode/qcode.js",
+      "qcode/qcode.full.js",
+      "qcode/qcode.single-file.js",
+      "customElements/define/rasterized-svg/rasterizedsvg.js",
+      "customElements/define/html-color-picker/html-color-picker.js"
+    ]
   }
 }

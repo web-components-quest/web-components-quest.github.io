@@ -156,3 +156,48 @@ test("build writes nothing when one output fails", async t => {
     assert.equal(fs.existsSync(path.join(dir, "plain.js")), false);
     assert.equal(fs.existsSync(path.join(dir, "broken.min.js")), false);
 });
+
+// ## minifyAll
+const minifyAllSettings = (root, exclude = []) => ({ folders: [], minifyAll: true, exclude, root });
+
+test("globToRegExp: * stays in one segment, ** crosses segments, **/ may match no folder", () => {
+    assert.ok(q.globToRegExp("lib/*.js").test("lib/a.js"));
+    assert.ok(!q.globToRegExp("lib/*.js").test("lib/sub/a.js"));
+    assert.ok(q.globToRegExp("lib/**").test("lib/sub/a.js"));
+    assert.ok(q.globToRegExp("**/old/**").test("old/a.js"));
+    assert.ok(q.globToRegExp("**/old/**").test("x/y/old/a.js"));
+    assert.ok(!q.globToRegExp("**/old/**").test("x/older/a.js"));
+    assert.ok(q.globToRegExp("a?.js").test("ab.js"));
+    assert.ok(!q.globToRegExp("a.js").test("abjs"), "dots are literal");
+});
+
+test("repoSettings adds minifyAll, exclude and root only when minifyAll is on", t => {
+    const dir = tempFolder(t, { "package.json": JSON.stringify({ qompact: { minifyAll: true, exclude: "**/old/**" } }) });
+    assert.deepEqual(q.repoSettings(path.join(dir, "package.json")),
+        { folders: [], preamble: undefined, minifyAll: true, exclude: ["**/old/**"], root: dir });
+});
+
+test("minifyAll finds folders at every depth and leaves build-sources.json folders alone", t => {
+    const dir = tempFolder(t, {
+        "a.js": "", "a.min.js": "", "notes.md": "",
+        "sub/b.js": "", "sub/deeper/c.js": "",
+        "configured/build-sources.json": JSON.stringify({ sources: {} }), "configured/inner/d.js": "",
+        "old/e.js": "", "sub/skip.js": "", ".hidden/f.js": "", "node_modules/g.js": "", "empty/readme.md": ""
+    });
+    const settings = minifyAllSettings(dir, ["**/old/**", "sub/skip.js"]);
+    assert.deepEqual(q.findBuildFolders(dir, settings),
+        ["", "configured", "sub", path.join("sub", "deeper")].map(folder => path.join(dir, folder)).sort());
+    assert.deepEqual(q.autoConfig(path.join(dir, "sub"), settings), { sources: { "b.js": [{ file: "b.min.js", minify: true }] } });
+    assert.equal(q.autoConfig(path.join(dir, "empty"), settings), null);
+    assert.equal(q.autoConfig(path.join(dir, "old"), settings), null);
+    assert.deepEqual(q.findBuildFolders(dir, { folders: [] }), [path.join(dir, "configured")], "without minifyAll nothing changes");
+});
+
+test("build with minifyAll writes x.min.js for every x.js in a folder without build-sources.json", async t => {
+    const dir = tempFolder(t, { "one.js": "let longName = 1; console.log(longName);", "two.js": "window.x = 1 + 1;", "lib.min.js": "keep" });
+    const results = await q.build(dir, { force: true, settings: minifyAllSettings(dir) });
+    assert.deepEqual(results.map(result => result.file).sort(), ["one.min.js", "two.min.js"]);
+    assert.equal(fs.readFileSync(path.join(dir, "two.min.js"), "utf8").split("\n").at(-1), "window.x=2;");
+    assert.equal(fs.readFileSync(path.join(dir, "lib.min.js"), "utf8"), "keep", "*.min.js is never a source");
+    await assert.rejects(q.build(dir, { force: true, settings: { folders: [] } }), /build-sources.json not found/);
+});

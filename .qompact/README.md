@@ -41,9 +41,39 @@ Bump it whenever you change the script, so you can see which repo has an older c
 | --- | --- |
 | `folders` | built when no folder is given and the current folder has no `build-sources.json`; relative to the repo root |
 | `preamble` | the base first comment line of every minified output; any other preamble setting overrules it |
+| `minifyAll` | `true`: a folder without `build-sources.json` minifies each of its `x.js` files to `x.min.js`, see [minifyAll](#minifyall) |
+| `exclude` | with `minifyAll`: files and folders to skip, as globs relative to the repo root |
 
-Both are optional. Without `folders`, running the script without a folder argument outside a build
+All are optional. Without `folders`, running the script without a folder argument outside a build
 folder stops with an error.
+
+### minifyAll
+
+```json
+"qompact": {
+  "folders": ["customElements/define", "qcode"],
+  "minifyAll": true,
+  "exclude": ["**/old/**", "lib/3rdparty/**", "src/bundle.js"]
+}
+```
+
+With `minifyAll`, a folder is searched at every depth, not only its direct subfolders:
+
+- A folder with a `build-sources.json` is built as before, and its subfolders are not searched:
+  the `build-sources.json` decides for its whole tree.
+- Any other folder builds each `x.js` it holds to `x.min.js` with the default settings (Terser,
+  `terser-small.json`, the package.json `preamble`), as if its `build-sources.json` listed
+  `{ "file": "x.min.js", "minify": true }` for every file.
+- Always skipped: names starting with a dot, `node_modules`, and `*.min.js` files, which are never a source.
+- `exclude` globs: `*` and `?` stay within one folder name, `**` crosses folders, and `**/` also matches
+  no folder at all (`**/old/**` matches `old/x.js`). A folder that matches is skipped with everything in it.
+  On Windows the match ignores case.
+- A file argument (the VS Code build task) builds the file's own folder when `minifyAll` covers that file.
+- `--watch` also builds a folder when a new `.js` file appears in it.
+
+Exclude a file whose `x.min.js` another tool writes, or that is not plain JavaScript: Terser stops
+the folder's build on a syntax error (nothing of that folder is written), and can run out of memory
+on TypeScript or JSX saved as `.js`.
 
 Suggested scripts:
 
