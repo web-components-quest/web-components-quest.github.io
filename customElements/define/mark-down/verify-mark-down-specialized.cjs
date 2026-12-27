@@ -4,6 +4,9 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { chromium } = require("playwright");
 const root = path.resolve(__dirname, "../../..");
+// The site loader's WCQ helpers, which load qcode-view for code fences (as in verify-mark-down-shell.cjs).
+const loader = fs.readFileSync(path.join(root, "customElements/define/wcq-load.js"), "utf8");
+const bootstrap = loader.slice(0, loader.indexOf("    if (banner_delay > 0)")) + "\n})();";
 
 /** Exercise optional fence handlers against source and production distributions.
  * @param {object} options - Browser, distribution, and dependency failure mode.
@@ -208,13 +211,125 @@ async function verifyListFence({ browser, minified }) {
     console.log(`${minified ? "Minified" : "Source"}: list fence passed.`);
 }
 
+/** Exercise ```jsconsole explain: recording, rules, unlocking, persistence and reset, with the real qcode editor.
+ * @param {object} options - Browser and distribution.
+ * @returns {Promise<void>} Resolves after all assertions.
+ */
+async function verifyExplain({ browser, minified }) {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const errors = [];
+    const warnings = [];
+    page.on("pageerror", error => errors.push(error.message));
+    page.on("console", message => { if (message.type() === "warning") warnings.push(message.text()); });
+    await page.route("**/*", route => {
+        const url = new URL(route.request().url());
+        if (url.pathname === "/fixture.html") return route.fulfill({ contentType: "text/html", body:
+            '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/wcq-global-styles-markdown.css">' +
+            '<script src="/helper.js"></script><script src="/qcode/qcode-font.js"></script>' +
+            `<script src="/customElements/define/mark-down/mark-down${minified ? ".min" : ""}.js"></script>` });
+        if (url.pathname === "/helper.js") return route.fulfill({ contentType: "text/javascript", body: bootstrap });
+        const file = path.join(root, decodeURIComponent(url.pathname));
+        if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return route.fulfill({ status: 404, body: "Missing asset" });
+        const contentType = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2" }[path.extname(file)];
+        return route.fulfill({ contentType: contentType || "text/plain", body: fs.readFileSync(file) });
+    });
+    const markdown = [
+        "```jsconsole explain",
+        'console.log("name", "my-tag", false);',
+        "```",
+        "```explain",
+        'when output-has="your-tag" output-has="true"',
+        "You **renamed** it.",
+        "",
+        "when error",
+        "Something threw.",
+        "",
+        "when source-has=/never/i",
+        "Never shown.",
+        "```",
+        "```jsconsole explain",
+        'console.log("orphan");',
+        "```",
+    ].join("\n");
+    const render = async () => {
+        await page.goto("http://explain.test/fixture.html");
+        await page.evaluate(async markdown => {
+            const md = document.createElement("mark-down");
+            md.textContent = markdown;
+            const ready = new Promise(resolve => md.addEventListener("mark-down-ready", evt => {
+                if (evt.target === md) resolve();
+            }));
+            document.body.append(md);
+            await ready;
+        }, markdown);
+        await page.waitForFunction(() => document.querySelector("mark-down-jsconsole qcode-view")?.textarea
+            && document.querySelector("mark-down-console").shadowRoot?.querySelector("header button"));
+        // autorun only applies to .md files on site paths; run the original code by hand.
+        await page.evaluate(() => document.querySelector("mark-down-console").shadowRoot.querySelector("header button").click());
+        await page.waitForFunction(() => document.querySelector("mark-down-console").shadowRoot.querySelector("pre").textContent.includes("my-tag"));
+    };
+    const panel = page.locator("mark-down-explain");
+    // Type like a reader: fill fires input events on the editor's textarea.
+    const setSource = source => page.locator("mark-down-jsconsole qcode-view textarea").first().fill(source);
+    const stored = () => page.evaluate(() => {
+        const key = Object.keys(localStorage).find(key => key.startsWith("mark-down-explain:"));
+        return key ? JSON.parse(localStorage.getItem(key)) : null;
+    });
+    const settle = () => page.waitForTimeout(1200);
+
+    await render();
+    await settle();
+    assert.equal(await panel.isHidden(), true, "Nothing shows before the reader changes the code");
+    assert.equal(await panel.getAttribute("aria-live"), "polite");
+    assert.equal(await stored(), null, "The original code is not recorded");
+    assert.equal(await page.locator("mark-down-console").first().getAttribute("explain"), "true", "explain moves to the console");
+
+    // Typing: every edit re-runs, only the settled source counts.
+    for (const name of ["y", "yo", "you", "your-", "your-tag"]) await setSource(`console.log("name", "${name}", true);`);
+    await settle();
+    let state = await stored();
+    assert.equal(state.entries.length, 1, "Rapid edits record one settled run");
+    assert.equal(state.entries[0].output, "name your-tag true", "Rules see the raw output, not ✅️");
+    assert.equal(await panel.locator("article").count(), 1);
+    assert.equal(await panel.locator("article.newest strong").textContent(), "renamed", "Explanations render as Markdown");
+
+    await setSource('throw new Error("boom");');
+    await settle();
+    assert.deepEqual(await panel.locator("article").allTextContents(), ["You renamed it.", "Something threw."], "Unlocked explanations stay");
+    assert.equal(await panel.locator("article.newest").textContent(), "Something threw.");
+    await setSource('throw new Error("boom");   ');
+    await settle();
+    assert.equal((await stored()).entries.length, 2, "Identical and whitespace-only runs are not recorded twice");
+
+    await render();
+    assert.equal(await panel.locator("article").count(), 2, "Unlocked explanations survive a reload");
+    await panel.locator(".explain-reset").click();
+    await page.waitForFunction(() => document.querySelector("mark-down-jsconsole qcode-view").value.includes("my-tag"));
+    await settle();
+    state = await stored();
+    assert.deepEqual([state.entries.length, state.unlocked.length], [0, 0], "Reset clears the recording");
+    assert.equal(await panel.isHidden(), true, "Reset hides the panel");
+
+    const orphanWarnings = warnings.filter(text => text.includes("no ```explain fence"));
+    // qcode/markdown-explain.js is not part of the minified mark-down build, so it warns in both.
+    assert.equal(orphanWarnings.length, 2, "A console without an explain fence warns once per render");
+    // "boom" is the reader's own uncaught error, thrown inside the console iframe on purpose.
+    assert.deepEqual(errors.filter(message => message !== "boom"), []);
+    await context.close();
+    console.log(`${minified ? "Minified" : "Source"}: jsconsole explain passed.`);
+}
+
 (async () => {
     const browser = await chromium.launch();
     try {
         for (const minified of [false, true]) {
             if (minified && !fs.existsSync(path.join(root, "customElements/define/mark-down/mark-down.min.js"))) {
                 console.warn("SKIPPED minified list fence check: mark-down.min.js is not built.");
-            } else await verifyListFence({ browser, minified });
+            } else {
+                await verifyListFence({ browser, minified });
+                await verifyExplain({ browser, minified });
+            }
         }
         for (const minified of [false, true]) {
             for (const blocked of [false, true]) await verify({ browser, minified, blocked });

@@ -173,7 +173,9 @@ To give maximum flexibility for use cases like <math-α> or <emotion-😍>, yes 
 
 ## Testing your (Undefined) Custom Elements knowledge
 
-```jsconsole
+Change the names passed to `showName`, or give the class a name, and see what the browser says.
+
+```jsconsole explain
 function showName( name ) {
   customElements.define(name, class extends HTMLElement {
     constructor(){
@@ -187,6 +189,20 @@ function showName( name ) {
 }
 showName( "currency-€-tag" );
 showName( "magic-✨-effect" );
+```
+
+```explain
+when output-has=/not a valid custom element name/
+`customElements.define` throws a `SyntaxError` when the name breaks a rule: it must start with a lowercase ASCII letter, contain a hyphen, contain no uppercase ASCII letters, and not be a reserved name.
+
+when source-has=/annotation-xml|color-profile|font-face|missing-glyph/
+`annotation-xml`, `color-profile`, `missing-glyph` and the `font-face` names have hyphens, but they already belong to SVG and MathML, so they can never be custom element names.
+
+when output-has=/already been used/
+A name can be defined only once per registry. A second `define` with the same name throws a `NotSupportedError`, and there is no way to undefine it.
+
+when source-has=/class\s+[A-Za-z_$][\w$]*\s+extends/
+A named class sets `constructor.name`. The anonymous `class extends HTMLElement` gives an empty name: `(0 chars)`.
 ```
 
 ```hidden

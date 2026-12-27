@@ -1849,6 +1849,14 @@
                         })
                     );
                 },
+                explain: ({ bodyLines, fenceContainer }) => {
+                    // Rules for the ```jsconsole explain console before it; nothing shows until a rule unlocks.
+                    // A template keeps them inert and survives IndexedDB snapshots; qcode/markdown-explain.js reads it.
+                    const rules = createElement("template");
+                    rules.content.append(bodyLines.join("\n"));
+                    fenceContainer.append(rules);
+                    fenceContainer.hidden = true;
+                },
                 quote: ({ attrs, bodyLines, fenceContainer }) => {
                     fenceContainer.append(
                         ...bodyLines.map(line => line)
@@ -1878,7 +1886,7 @@
                 const consoleAttrs = {};
                 if (live) {
                     attrs.language = "js";
-                    for (const key of ["autorun", "clear"]) {
+                    for (const key of ["autorun", "clear", "explain"]) {
                         if (Object.hasOwn(attrs, key)) {
                             consoleAttrs[key] = attrs[key];
                             delete attrs[key];
@@ -1904,7 +1912,7 @@
                         ? "style"
                         : language === "load" || attrs.language?.includes(SVG_LANGUAGE)
                             ? "deferred"
-                            : language === TABLE_TAG || language === "console" || language === "list"
+                            : language === TABLE_TAG || language === "console" || language === "list" || language === "explain"
                                 ? language
                                 : language === "quote"
                                     ? "quote"

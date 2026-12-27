@@ -271,6 +271,55 @@ This ensures the custom element can be created with createElement().
 
 The styles are in `wcq-global-styles-markdown.css`.
 
+## Explanations for live consoles: `jsconsole explain`
+
+Add `explain` to a `jsconsole` fence and put an `explain` fence directly after it.
+When the reader changes the code, each settled run is checked against the rules,
+and the explanation of every matching rule appears under the console.
+
+````markdown
+```jsconsole explain
+customElements.define("my-tag", class extends HTMLElement {});
+```
+
+```explain
+when output-has=/not a valid custom element name/
+The name breaks a naming rule, so `define` throws a `SyntaxError`.
+
+when source-has=/class\s+\w+\s+extends/
+A named class sets `constructor.name`.
+```
+````
+
+Each rule starts with a `when` line. Everything after it, up to the next `when` line,
+is the explanation in Markdown. All conditions on a `when` line must hold:
+
+| Condition | Holds when |
+| --- | --- |
+| `output-has=…` / `output-lacks=…` | the console output contains / does not contain the value |
+| `source-has=…` / `source-lacks=…` | the edited code contains / does not contain the value |
+| `error` | the run logged a `console.error` or threw an uncaught error |
+
+A value is text (`"quoted"` when it has spaces) or a `/regex/flags`. The output is the
+raw logged text: `true` and `false`, not the ✅️ and ❌ the console displays.
+
+- Only the reader's changes count: nothing is checked while the code equals the
+  original (whitespace ignored), and a run counts once the code has not changed for 800 ms.
+- An explanation stays once unlocked, and the newest one is highlighted. The panel
+  is `aria-live="polite"`. Nothing shows until the first explanation or change.
+- The recording (the last 50 settled runs: code, output, error) and the unlocked
+  explanations stay in `localStorage` on the reader's device and are never sent anywhere.
+  They are keyed by page path and the fence's `id=`, or else a hash of the original code,
+  so editing the example starts a fresh recording. **Reset example** clears both and
+  restores the original code.
+- The rules are kept in a `<template>` inside `<mark-down-explain>`. They are not shown,
+  but they are in the page source.
+- A console with `explain` but no `explain` fence after it, unknown conditions and
+  invalid regexes give a `console.warn`.
+
+The code is in `qcode/markdown-explain.js`, which `qcode/markdown-console.js` loads only for
+a console with `explain`.
+
 ## Browser checks
 
 With the repository's Playwright dependencies and Chromium installed:
