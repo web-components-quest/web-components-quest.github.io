@@ -321,6 +321,43 @@ async function verifyExplain({ browser, minified }) {
     console.log(`${minified ? "Minified" : "Source"}: jsconsole explain passed.`);
 }
 
+/** Many code fences rendered together call loadScript for qcode-view.js once, and every fence still becomes a <qcode-view>.
+ * @param {object} options - Browser and distribution.
+ * @returns {Promise<void>} Resolves after all assertions.
+ */
+async function verifyQcodeViewLoadsOnce({ browser, minified }) {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const errors = [];
+    let loads = 0;
+    page.on("pageerror", error => errors.push(error.message));
+    // The browser merges identical script requests, so count the loader calls WCQ.loadScript logs.
+    page.on("console", message => { if (/loadScript .*qcode-view\.js/.test(message.text())) loads++; });
+    await page.route("**/*", route => {
+        const url = new URL(route.request().url());
+        if (url.pathname === "/fixture.html") return route.fulfill({ contentType: "text/html", body:
+            '<!doctype html><meta charset="utf-8"><script src="/helper.js"></script><script src="/qcode/qcode-font.js"></script>' +
+            `<script src="/customElements/define/mark-down/mark-down${minified ? ".min" : ""}.js"></script>` });
+        if (url.pathname === "/helper.js") return route.fulfill({ contentType: "text/javascript", body: bootstrap });
+        const file = path.join(root, decodeURIComponent(url.pathname));
+        if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return route.fulfill({ status: 404, body: "Missing asset" });
+        const contentType = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2" }[path.extname(file)];
+        return route.fulfill({ contentType: contentType || "text/plain", body: fs.readFileSync(file) });
+    });
+    const fences = 5;
+    await page.goto("http://once.test/fixture.html");
+    await page.evaluate(markdown => {
+        const md = document.createElement("mark-down");
+        md.textContent = markdown;
+        document.body.append(md);
+    }, Array.from({ length: fences }, (_, index) => `\`\`\`js\nconsole.log(${index});\n\`\`\``).join("\n\n"));
+    await page.waitForFunction(count => document.querySelectorAll("mark-down qcode-view").length === count, fences);
+    assert.equal(loads, 1, `loadScript called ${loads} times for qcode-view.js`);
+    assert.deepEqual(errors, []);
+    await context.close();
+    console.log(`${minified ? "Minified" : "Source"}: qcode-view loads once for ${fences} fences.`);
+}
+
 (async () => {
     const browser = await chromium.launch();
     try {
@@ -330,6 +367,7 @@ async function verifyExplain({ browser, minified }) {
             } else {
                 await verifyListFence({ browser, minified });
                 await verifyExplain({ browser, minified });
+                await verifyQcodeViewLoadsOnce({ browser, minified });
             }
         }
         for (const minified of [false, true]) {

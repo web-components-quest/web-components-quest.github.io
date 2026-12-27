@@ -239,6 +239,17 @@
         detailsSummaryRequested = true;
         loadScript({ src: new URL(`../${DETAILS_TAG}/${DETAILS_TAG}.js`, rendererURL).href });
     };
+    // ======================================================================== loadQcodeView
+    /** Load <qcode-view> once: every code fence asks for it before the first request can arrive.
+     * @param {object} options - Script properties: src and optional callbacks.
+     * @returns {void}
+     */
+    let qcodeViewRequested = false;
+    const loadQcodeView = (options) => {
+        if (qcodeViewRequested || customElements.get(QCODE_VIEW_TAG)) return;
+        qcodeViewRequested = true;
+        loadScript(options);
+    };
     const interactionURL = new URL(/\.min\.js(?:[?#]|$)/.test(rendererURL) ? "mark-down-interactive.min.js" : "mark-down-interactive.js", rendererURL).href;
     let interactionPromise;
     let interactionHandler;
@@ -1262,7 +1273,7 @@
                     if (container) container.data = { ...container.data, marktextcolor: this.getAttribute(MARKTEXTCOLOR_ATTR).split(",") };
                 }
                 const dispatchLoaded = () => document.dispatchEvent(new CustomEvent(QCODE_VIEW_TAG + "-loaded"));
-                if (!customElements.get(QCODE_VIEW_TAG)) loadScript({
+                loadQcodeView({
                     src: this.getAttribute(COMPONENT_SRC_ATTR) || this.getAttribute(LOADER_SRC_ATTR) || "/qcode/qcode-view.js",
                     onload: dispatchLoaded,
                     onerror: dispatchLoaded,
